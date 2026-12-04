@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InspectFlow — Digital Check Sheet & Evidence Log</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Print-specific rules for clean PDF/Report generation */
+    @media print {
+      body {
+        background-color: #ffffff !important;
+        color: #0f172a !important;
+        font-size: 12pt;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      .print-break-inside-avoid {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      .shadow-sm, .shadow-md, .shadow-lg {
+        box-shadow: none !important;
+      }
+      .border {
+        border-color: #cbd5e1 !important;
+      }
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Top Navigation / Action Bar -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md no-print">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Logo & Name -->
+      <div class="flex items-center gap-2.5">
+        <div class="bg-emerald-500 text-slate-950 p-2 rounded-xl shadow-sm">
+          <i data-lucide="clipboard-check" class="w-5 h-5 stroke-[2.5]"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-none">InspectFlow</h1>
+          <p class="text-[11px] text-slate-400 mt-0.5">Digital Check Sheet &amp; Evidence Log</p>
+        </div>
+      </div>
+
+      <!-- Global Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Template Selector -->
+        <div class="relative">
+          <select id="templateSelect" aria-label="Load Preset Template"
+            class="bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs sm:text-sm font-medium rounded-xl px-3 py-2 pr-8 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer transition">
+            <option value="">Load Template...</option>
+            <option value="safety">Workplace Safety Audit</option>
+            <option value="quality">Quality Control Check</option>
+            <option value="facility">Facility Maintenance</option>
+            <option value="blank">Blank Custom Sheet</option>
+          </select>
+        </div>
+
+        <!-- Export Dropdown / Buttons -->
+        <button id="printReportBtn" type="button"
+          class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl shadow-sm transition cursor-pointer">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+          <span>Print / PDF Report</span>
+        </button>
+
+        <div class="relative inline-block" id="exportMenuContainer">
+          <button id="exportMenuBtn" type="button"
+            class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium px-3 py-2 rounded-xl border border-slate-700 transition cursor-pointer">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Export Data</span>
+          </button>
+          <div id="exportDropdown" class="hidden absolute right-0 mt-2 w-44 bg-white rounded-xl shadow-lg border border-slate-200 py-1.5 z-40 text-slate-700 text-sm">
+            <button id="exportJsonBtn" type="button" class="w-full text-left px-4 py-2 hover:bg-slate-100 flex items-center gap-2">
+              <i data-lucide="file-json" class="w-4 h-4 text-slate-500"></i> Export JSON
+            </button>
+            <button id="exportCsvBtn" type="button" class="w-full text-left px-4 py-2 hover:bg-slate-100 flex items-center gap-2">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4 text-slate-500"></i> Export CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Reset Button -->
+        <button id="resetSheetBtn" type="button" title="Reset / New Check Sheet"
+          class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-rose-950 hover:text-rose-200 hover:border-rose-800 text-slate-300 text-xs sm:text-sm font-medium px-3 py-2 rounded-xl border border-slate-700 transition cursor-pointer">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+          <span class="hidden md:inline">Reset</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+    <!-- Print-Only Header Banner -->
+    <div class="hidden print-only border-b-2 border-slate-800 pb-4 mb-4">
+      <div class="flex justify-between items-end">
+        <div>
+          <p class="text-xs uppercase tracking-widest text-slate-500 font-bold">Official Inspection Record</p>
+          <h1 id="printTitle" class="text-2xl font-extrabold text-slate-900 mt-1">Site Safety &amp; Equipment Inspection</h1>
+        </div>
+        <div class="text-right text-xs text-slate-600">
+          <p>Generated via InspectFlow</p>
+          <p id="printGeneratedAt"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1. Inspection Metadata & Overall Status Card -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 print-break-inside-avoid">
+      <div class="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-5 border-b border-slate-100">
+        <div class="flex-1 space-y-1">
+          <label for="sheetTitleInput" class="text-xs font-semibold uppercase tracking-wider text-slate-400 block no-print">
+            Checklist Title
+          </label>
+          <input id="sheetTitleInput" type="text"
+            value="Site Safety & Equipment Inspection"
+            placeholder="Enter inspection title..."
+            class="w-full text-xl sm:text-2xl font-bold text-slate-900 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-emerald-500 focus:outline-none py-0.5 transition" />
+        </div>
+
+        <!-- Overall Status Badge -->
+        <div class="flex items-center gap-3 self-start">
+          <div id="overallStatusBadge" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold border bg-amber-50 text-amber-800 border-amber-200">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+            <span>In Progress</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Metadata Fields Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5">
+        <div>
+          <label for="inspectorInput" class="flex items-center gap-1.5 text-xs font-semibold text-slate-500 mb-1.5">
+            <i data-lucide="user-check" class="w-3.5 h-3.5 text-slate-400"></i>
+            Inspector Name
+          </label>
+          <input id="inspectorInput" type="text" placeholder="e.g., Alex Morgan"
+            class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-sm text-slate-800 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition" />
+        </div>
+
+        <div>
+          <label for="locationInput" class="flex items-center gap-1.5 text-xs font-semibold text-slate-500 mb-1.5">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400"></i>
+            Location / Area
+          </label>
+          <input id="locationInput" type="text" placeholder="e.g., Warehouse Sector B"
+            class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-sm text-slate-800 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition" />
+        </div>
+
+        <div>
+          <label for="dateInput" class="flex items-center gap-1.5 text-xs font-semibold text-slate-500 mb-1.5">
+            <i data-lucide="calendar-clock" class="w-3.5 h-3.5 text-slate-400"></i>
+            Inspection Date &amp; Time
+          </label>
+          <input id="dateInput" type="datetime-local"
+            class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-sm text-slate-800 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition" />
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Summary Counters, Progress Bar & Filter Controls -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-5 print-break-inside-avoid">
+      <!-- Progress Bar -->
+      <div>
+        <div class="flex items-center justify-between text-xs sm:text-sm font-semibold mb-2">
+          <span class="text-slate-600">Completion Progress</span>
+          <span id="progressText" class="text-slate-900">0 of 0 items checked (0%)</span>
+        </div>
+        <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden flex">
+          <div id="barPass" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%"></div>
+          <div id="barFail" class="bg-rose-500 h-full transition-all duration-300" style="width: 0%"></div>
+          <div id="barNa" class="bg-slate-400 h-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Summary Stat Pills -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Items</p>
+          <p id="statTotal" class="text-xl font-extrabold text-slate-900 mt-0.5">0</p>
+        </div>
+        <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-xl p-3">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">Passed</p>
+          <p id="statPass" class="text-xl font-extrabold text-emerald-700 mt-0.5">0</p>
+        </div>
+        <div class="bg-rose-50/70 border border-rose-200/80 rounded-xl p-3">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-rose-700">Findings / Fail</p>
+          <p id="statFail" class="text-xl font-extrabold text-rose-700 mt-0.5">0</p>
+        </div>
+        <div class="bg-slate-100/80 border border-slate-200 rounded-xl p-3">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-600">N/A</p>
+          <p id="statNa" class="text-xl font-extrabold text-slate-700 mt-0.5">0</p>
+        </div>
+        <div class="col-span-2 sm:col-span-1 bg-indigo-50/70 border border-indigo-200/80 rounded-xl p-3">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-indigo-700">Photos Attached</p>
+          <p id="statPhotos" class="text-xl font-extrabold text-indigo-700 mt-0.5">0</p>
+        </div>
+      </div>
+
+      <!-- Filter Tabs & Quick Save Indicator -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 no-print">
+        <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter check items">
+          <button type="button" data-filter="all"
+            class="filter-btn active px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 text-white transition cursor-pointer">
+            All Items
+          </button>
+          <button type="button" data-filter="fail"
+            class="filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-rose-50 hover:text-rose-700 transition cursor-pointer">
+            Findings Only
+          </button>
+          <button type="button" data-filter="pass"
+            class="filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 transition cursor-pointer">
+            Passed
+          </button>
+          <button type="button" data-filter="pending"
+            class="filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-amber-50 hover:text-amber-700 transition cursor-pointer">
+            Pending
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5 text-xs text-slate-400">
+          <i data-lucide="cloud-check" class="w-4 h-4 text-emerald-500"></i>
+          <span id="saveStatusText">Auto-saved locally</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Check Sheet Items Container -->
+    <section id="checklistContainer" class="space-y-4">
+      <!-- Items rendered dynamically via JavaScript -->
+    </section>
+
+    <!-- Empty Filter State -->
+    <div id="emptyFilterState" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center space-y-2 no-print">
+      <div class="mx-auto w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
+        <i data-lucide="filter-x" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-base font-bold text-slate-800">No items match this filter</h3>
+      <p class="text-sm text-slate-500">Switch back to "All Items" or add a new check item below.</p>
+      <button type="button" id="clearFilterBtn"
+        class="mt-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition cursor-pointer">
+        Show All Items
+      </button>
+    </div>
+
+    <!-- 4. Add New Check Item Bar -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 no-print">
+      <form id="addItemForm" class="flex flex-col sm:flex-row gap-3">
+        <div class="flex-1">
+          <label for="newItemInput" class="sr-only">New Check Sheet Item</label>
+          <input id="newItemInput" type="text" required
+            placeholder="Add new inspection check item (e.g., Spill containment kit fully stocked)..."
+            class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:outline-none transition" />
+        </div>
+        <button type="submit"
+          class="inline-flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm px-5 py-3 rounded-xl shadow-sm transition cursor-pointer shrink-0">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>Add Check Item</span>
+        </button>
+      </form>
+    </section>
+
+    <!-- Print-Only Sign-off Footer -->
+    <section class="hidden print-only pt-8 mt-8 border-t border-slate-300 print-break-inside-avoid">
+      <div class="grid grid-cols-2 gap-10">
+        <div>
+          <p class="text-xs font-semibold text-slate-500 uppercase">Inspector Signature</p>
+          <div class="h-12 border-b border-slate-400 mt-2"></div>
+          <p id="printInspectorSign" class="text-xs text-slate-600 mt-1"></p>
+        </div>
+        <div>
+          <p class="text-xs font-semibold text-slate-500 uppercase">Supervisor / Reviewer Verification</p>
+          <div class="h-12 border-b border-slate-400 mt-2"></div>
+          <p class="text-xs text-slate-600 mt-1">Date &amp; Stamp</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Full-Size Photo Evidence Lightbox Modal -->
+  <div id="lightboxModal" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle"
+    class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+    <div class="relative max-w-4xl w-full bg-slate-900 rounded-2xl border border-slate-800 overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+      <!-- Modal Top Header -->
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800 text-white">
+        <div class="min-w-0 pr-4">
+          <h3 id="lightboxTitle" class="text-sm font-bold truncate">Photo Evidence</h3>
+          <p id="lightboxMeta" class="text-xs text-slate-400 truncate"></p>
+        </div>
+        <button id="closeLightboxBtn" type="button" aria-label="Close modal"
+          class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Image Viewport -->
+      <div class="flex-1 overflow-auto flex items-center justify-center bg-black/60 p-4">
+        <img id="lightboxImg" src="" alt="Full-size inspection finding evidence"
+          class="max-h-[65vh] w-auto max-w-full rounded-xl object-contain shadow-lg" />
+      </div>
+
+      <!-- Caption Editor inside Lightbox -->
+      <div class="p-4 bg-slate-900 border-t border-slate-800 flex flex-col sm:flex-row gap-3 items-center">
+        <input id="lightboxCaptionInput" type="text" placeholder="Add or edit photo caption / annotation..."
+          class="w-full flex-1 rounded-xl bg-slate-800 border border-slate-700 px-3.5 py-2 text-sm text-white placeholder-slate-400 focus:border-emerald-500 focus:outline-none" />
+        <button id="saveLightboxCaptionBtn" type="button"
+          class="w-full sm:w-auto px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition cursor-pointer">
+          Update Caption
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal (Replaces window.confirm) -->
+  <div id="confirmModal" role="dialog" aria-modal="true"
+    class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="p-2.5 rounded-xl bg-amber-100 text-amber-700 shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirmTitle" class="text-base font-bold text-slate-900">Confirm Action</h3>
+          <p id="confirmMessage" class="text-sm text-slate-600 mt-1">Are you sure you want to proceed?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button id="confirmCancelBtn" type="button"
+          class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+          Cancel
+        </button>
+        <button id="confirmOkBtn" type="button"
+          class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-500 transition cursor-pointer">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * InspectFlow - Digital Check Sheet & Inspection Findings Application
+     * Handles state management, client-side image compression, sample demo photos,
+     * localStorage persistence, filtering, lightbox viewing, and print/JSON/CSV exports.
+     */
+
+    const STORAGE_KEY = 'inspectflow_checksheet_v1';
+
+    // Preset Check Sheet Templates
+    const TEMPLATES = {
+      safety: {
+        title: 'Workplace Safety & Equipment Audit',
+        items: [
+          'Fire extinguishers accessible, inspected, and pressure gauge in green zone',
+          'Emergency exits unobstructed, unlocked, and exit signs illuminated',
+          'Electrical panels closed, unobstructed (36-inch clearance), and properly labeled',
+          'Personal Protective Equipment (PPE) worn by all personnel in active zones',
+          'Walkways and work floors clean, dry, and free of slip/trip hazards',
+          'First aid kit and eyewash station stocked and clearly marked'
+        ]
+      },
+      quality: {
+        title: 'Production Quality Control Check',
+        items: [
+          'Raw material batch numbers verified against work order specifications',
+          'Calibration stickers valid on all active measurement gauges',
+          'Surface finish free from scratches, dents, or coating defects',
+          'Dimensional tolerances within +/- 0.05mm specification limits',
+          'Final packaging sealed properly with legible barcode & lot labels'
+        ]
+      },
+      facility: {
+        title: 'Facility & HVAC Maintenance Walk',
+        items: [
+          'HVAC air handling units operating without abnormal vibration or noise',
+          'Roof drainage scuppers and gutters clear of debris',
+          'Backup generator fuel level above 80% and battery charger active',
+          'Loading dock levelers, bumpers, and safety locks functioning smoothly',
+          'Perimeter security lighting and access card readers operational'
+        ]
+      },
+      blank: {
+        title: 'Custom Inspection Check Sheet',
+        items: [
+          'Inspection item #1 — tap edit icon to customize description'
+        ]
+      }
+    };
+
+    // Application State
+    let state = {
+      title: 'Site Safety & Equipment Inspection',
+      inspector: '',
+      location: '',
+      date: '',
+      filter: 'all',
+      items: []
+    };
+
+    // Lightbox active references
+    let activeLightbox = {
+      itemId: null,
+      photoId: null
+    };
+
+    // Pending confirmation callback
+    let pendingConfirmCallback = null;
+
+    // Utility: Generate unique ID
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    // Utility: Format current local datetime for input[type="datetime-local"]
+    function getCurrentLocalDateTime() {
+      const now = new Date();
+      now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+      return now.toISOString().slice(0, 16);
+    }
+
+    // Utility: Human-readable timestamp
+    function formatTimestamp(isoString) {
+      if (!isoString) return '';
+      try {
+        const d = new Date(isoString);
+        return d.toLocaleString([], {
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+      } catch (e) {
+        return isoString;
+      }
+    }
+
+    // Utility: Escape HTML to prevent XSS in user-entered text
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Show non-blocking Toast notification
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-700 text-white border-emerald-600',
+        warning: 'bg-amber-600 text-white border-amber-500',
+        error: 'bg-rose-700 text-white border-rose-600'
+      };
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg border text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    // Open Custom Confirmation Modal
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      pendingConfirmCallback = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      pendingConfirmCallback = null;
+    }
+
+    // Build default initial state
+    function createDefaultState(templateKey = 'safety') {
+      const tpl = TEMPLATES[templateKey] || TEMPLATES.safety;
+      return {
+        title: tpl.title,
+        inspector: '',
+        location: '',
+        date: getCurrentLocalDateTime(),
+        filter: 'all',
+        items: tpl.items.map((text) => ({
+          id: uid('item'),
+          text,
+          status: 'pending', // 'pending' | 'pass' | 'fail' | 'na'
+          notes: '',
+          updatedAt: null,
+          photos: []
+        }))
+      };
+    }
+
+    // Save state to localStorage with error handling for quota limits
+    function saveState() {
+      const statusEl = document.getElementById('saveStatusText');
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (statusEl) statusEl.textContent = 'Auto-saved locally';
+      } catch (err) {
+        console.warn('LocalStorage quota warning:', err);
+        if (statusEl) statusEl.textContent = 'Storage full — export report soon';
+        showToast('Browser storage is full. Consider exporting your report or removing older photos.', 'warning');
+      }
+    }
+
+    // Load state from localStorage
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.items)) {
+            state = parsed;
+            return;
+          }
+        }
+      } catch (err) {
+        console.error('Failed to load saved check sheet:', err);
+      }
+      state = createDefaultState('safety');
+    }
+
+    /**
+     * Compress an uploaded image File using an offscreen HTML5 Canvas
+     * Keeps dimensions <= 1024px and JPEG quality at 0.75 so many photos fit comfortably in localStorage.
+     */
+    function compressImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Failed to read image file'));
+        reader.onload = (event) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Invalid image format'));
+          img.onload = () => {
+            const MAX_DIM = 1024;
+            let width = img.width;
+            let height = img.height;
+
+            if (width > MAX_DIM || height > MAX_DIM) {
+              if (width > height) {
+                height = Math.round((height * MAX_DIM) / width);
+                width = MAX_DIM;
+              } else {
+                width = Math.round((width * MAX_DIM) / height);
+                height = MAX_DIM;
+              }
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+
+            const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.75);
+            resolve(compressedDataUrl);
+          };
+          img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    /**
+     * Generate a realistic illustrative inspection sample photo on an HTML5 Canvas
+     * Allows immediate testing of photo evidence upload, preview, lightbox, and PDF export.
+     */
+    function generateSampleEvidencePhoto(itemText, isFail) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 800;
+      canvas.height = 540;
+      const ctx = canvas.getContext('2d');
+
+      // Industrial background gradient
+      const grad = ctx.createLinearGradient(0, 0, 800, 540);
+      grad.addColorStop(0, '#1e293b');
+      grad.addColorStop(1, '#334155');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 800, 540);
+
+      // Subtle architectural grid lines
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < 800; x += 40) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 540);
+        ctx.stroke();
+      }
+      for (let y = 0; y < 540; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(800, y);
+        ctx.stroke();
+      }
+
+      // Draw illustrative equipment / hazard visual
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(140, 90, 520, 320);
+      ctx.strokeStyle = isFail ? '#f43f5e' : '#10b981';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(140, 90, 520, 320);
+
+      // Simulated Gauge / Equipment Graphic
+      ctx.beginPath();
+      ctx.arc(400, 225, 72, 0, Math.PI * 2);
+      ctx.fillStyle = '#1e293b';
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = isFail ? '#fb7185' : '#34d399';
+      ctx.stroke();
+
+      // Gauge needle
+      ctx.beginPath();
+      ctx.moveTo(400, 225);
+      ctx.lineTo(isFail ? 350 : 445, isFail ? 185 : 180);
+      ctx.strokeStyle = isFail ? '#f43f5e' : '#10b981';
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      // Status Tag inside Sample Image
+      ctx.fillStyle = isFail ? '#e11d48' : '#059669';
+      ctx.fillRect(165, 115, 195, 34);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 15px Inter, sans-serif';
+      ctx.fillText(isFail ? 'FINDING / DEFICIENCY' : 'VERIFIED COMPLIANT', 178, 137);
+
+      // Item description snippet
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 18px Inter, sans-serif';
+      const label = itemText.length > 48 ? itemText.slice(0, 45) + '...' : itemText;
+      ctx.fillText(label, 175, 345);
+
+      // Camera OSD Timestamp overlay
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fillRect(0, 490, 800, 50);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '14px monospace';
+      const stamp = new Date().toISOString().replace('T', ' ').slice(0, 19) + '  |  CAM-01 SITE EVIDENCE';
+      ctx.fillText(stamp, 24, 520);
+
+      return canvas.toDataURL('image/jpeg', 0.82);
+    }
+
+    // Handle adding photo files (via file input or drag-and-drop) to a check item
+    async function handleFilesForItem(itemId, fileList) {
+      const item = state.items.find((i) => i.id === itemId);
+      if (!item || !fileList || fileList.length === 0) return;
+
+      const imageFiles = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
+      if (imageFiles.length === 0) {
+        showToast('Please select valid image files (JPEG, PNG, WebP).', 'warning');
+        return;
+      }
+
+      showToast(`Processing ${imageFiles.length} photo${imageFiles.length > 1 ? 's' : ''}...`, 'info');
+
+      for (const file of imageFiles) {
+        try {
+          const dataUrl = await compressImageFile(file);
+          const now = new Date().toISOString();
+          item.photos.push({
+            id: uid('photo'),
+            dataUrl,
+            caption: '',
+            timestamp: now
+          });
+          item.updatedAt = now;
+        } catch (err) {
+          console.error(err);
+          showToast(`Could not process "${file.name}"`, 'error');
+        }
+      }
+
+      saveState();
+      renderAll();
+      showToast('Photo evidence attached.', 'success');
+    }
+
+    // Add a demo sample photo to an item
+    function addSamplePhotoToItem(itemId) {
+      const item = state.items.find((i) => i.id === itemId);
+      if (!item) return;
+
+      const isFail = item.status === 'fail';
+      const dataUrl = generateSampleEvidencePhoto(item.text, isFail);
+      const now = new Date().toISOString();
+
+      item.photos.push({
+        id: uid('photo'),
+        dataUrl,
+        caption: isFail ? 'Observed issue documented during walkthrough' : 'Equipment verified in normal operating condition',
+        timestamp: now
+      });
+      item.updatedAt = now;
+
+      saveState();
+      renderAll();
+      showToast('Sample evidence photo added.', 'success');
+    }
+
+    // Update Summary Stats, Progress Bar, and Overall Status Badge
+    function updateSummaryUI() {
+      const total = state.items.length;
+      let pass = 0;
+      let fail = 0;
+      let na = 0;
+      let photos = 0;
+
+      state.items.forEach((item) => {
+        if (item.status === 'pass') pass++;
+        else if (item.status === 'fail') fail++;
+        else if (item.status === 'na') na++;
+        photos += item.photos.length;
+      });
+
+      const completed = pass + fail + na;
+      const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statPass').textContent = pass;
+      document.getElementById('statFail').textContent = fail;
+      document.getElementById('statNa').textContent = na;
+      document.getElementById('statPhotos').textContent = photos;
+
+      document.getElementById('progressText').textContent = `${completed} of ${total} items checked (${pct}%)`;
+
+      const passPct = total > 0 ? (pass / total) * 100 : 0;
+      const failPct = total > 0 ? (fail / total) * 100 : 0;
+      const naPct = total > 0 ? (na / total) * 100 : 0;
+
+      document.getElementById('barPass').style.width = `${passPct}%`;
+      document.getElementById('barFail').style.width = `${failPct}%`;
+      document.getElementById('barNa').style.width = `${naPct}%`;
+
+      // Update Overall Status Badge
+      const badge = document.getElementById('overallStatusBadge');
+      if (total === 0) {
+        badge.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold border bg-slate-100 text-slate-600 border-slate-200';
+        badge.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span><span>Empty Sheet</span>';
+      } else if (fail > 0) {
+        badge.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold border bg-rose-50 text-rose-800 border-rose-200';
+        badge.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span><span>${fail} Finding${fail > 1 ? 's' : ''} Recorded</span>`;
+      } else if (completed === total) {
+        badge.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold border bg-emerald-50 text-emerald-800 border-emerald-200';
+        badge.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span><span>All Passed / Complete</span>';
+      } else {
+        badge.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold border bg-amber-50 text-amber-800 border-amber-200';
+        badge.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span><span>In Progress (${completed}/${total})</span>`;
+      }
+
+      // Sync Print Header Fields
+      document.getElementById('printTitle').textContent = state.title || 'Inspection Check Sheet';
+      document.getElementById('printGeneratedAt').textContent = `Printed: ${new Date().toLocaleString()}`;
+      document.getElementById('printInspectorSign').textContent = state.inspector
+        ? `Inspector: ${state.inspector}`
+        : 'Inspector Name & Date';
+    }
+
+    // Render Filter Buttons Active State
+    function updateFilterButtonsUI() {
+      document.querySelectorAll('.filter-btn').forEach((btn) => {
+        const isMatch = btn.dataset.filter === state.filter;
+        if (isMatch) {
+          btn.className = 'filter-btn active px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 text-white shadow-xs transition cursor-pointer';
+        } else {
+          btn.className = 'filter-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer';
+        }
+      });
+    }
+
+    // Render Check Sheet Items
+    function renderChecklist() {
+      const container = document.getElementById('checklistContainer');
+      const emptyState = document.getElementById('emptyFilterState');
+
+      const filteredItems = state.items.filter((item) => {
+        if (state.filter === 'all') return true;
+        return item.status === state.filter;
+      });
+
+      if (filteredItems.length === 0) {
+        container.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        lucide.createIcons();
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      container.innerHTML = filteredItems
+        .map((item) => {
+          const originalIndex = state.items.findIndex((i) => i.id === item.id) + 1;
+
+          // Dynamic left accent border & card styling based on status
+          let cardBorder = 'border-slate-200';
+          let badgeHtml = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Pending</span>`;
+
+          if (item.status === 'pass') {
+            cardBorder = 'border-emerald-300 ring-1 ring-emerald-500/10';
+            badgeHtml = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Pass</span>`;
+          } else if (item.status === 'fail') {
+            cardBorder = 'border-rose-300 ring-2 ring-rose-500/15';
+            badgeHtml = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">Fail / Finding</span>`;
+          } else if (item.status === 'na') {
+            cardBorder = 'border-slate-300';
+            badgeHtml = `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-700">N/A</span>`;
+          }
+
+          const isFail = item.status === 'fail';
+          const notesBg = isFail
+            ? 'bg-rose-50/60 border-rose-200 focus:border-rose-500 focus:ring-rose-500/20'
+            : 'bg-slate-50/70 border-slate-200 focus:border-emerald-500 focus:ring-emerald-500/20';
+
+          // Thumbnails markup
+          const photosHtml = item.photos
+            .map(
+              (photo, pIdx) => `
+              <div class="group relative bg-slate-50 border border-slate-200 rounded-xl overflow-hidden flex flex-col">
+                <div class="relative aspect-4/3 bg-slate-900 overflow-hidden cursor-pointer"
+                     onclick="openLightbox('${item.id}', '${photo.id}')">
+                  <img src="${photo.dataUrl}" alt="Evidence #${pIdx + 1}"
+                       class="w-full h-full object-cover group-hover:scale-105 transition duration-200" />
+                  <div class="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition flex items-center justify-center no-print">
+                    <span class="opacity-0 group-hover:opacity-100 bg-slate-900/85 text-white text-xs font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1 transition">
+                      <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> View
+                    </span>
+                  </div>
+                  <button type="button" title="Remove photo"
+                    onclick="event.stopPropagation(); removePhoto('${item.id}', '${photo.id}')"
+                    class="no-print absolute top-2 right-2 p-1.5 rounded-lg bg-slate-900/80 hover:bg-rose-600 text-white transition cursor-pointer">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+                <div class="p-2 flex-1 flex flex-col justify-between gap-1">
+                  <input type="text"
+                    value="${escapeHtml(photo.caption)}"
+                    placeholder="Add caption..."
+                    onchange="updatePhotoCaption('${item.id}', '${photo.id}', this.value)"
+                    class="w-full text-xs text-slate-700 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-emerald-500 focus:outline-none py-0.5" />
+                  <span class="text-[10px] text-slate-400 flex items-center gap-1">
+                    <i data-lucide="clock" class="w-3 h-3"></i>
+                    ${formatTimestamp(photo.timestamp)}
+                  </span>
+                </div>
+              </div>
+            `
+            )
+            .join('');
+
+          return `
+            <article data-item-id="${item.id}"
+              ondragover="handleDragOver(event, this)"
+              ondragleave="handleDragLeave(event, this)"
+              ondrop="handleDrop(event, this, '${item.id}')"
+              class="bg-white rounded-2xl shadow-sm border ${cardBorder} p-5 transition-all print-break-inside-avoid">
+
+              <!-- Top Row: Item Number, Description, Edit/Delete Controls -->
+              <div class="flex flex-col md:flex-row md:items-start justify-between gap-4">
+                <div class="flex items-start gap-3 flex-1 min-w-0">
+                  <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+                    #${originalIndex}
+                  </span>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                      ${badgeHtml}
+                      ${
+                        item.updatedAt
+                          ? `<span class="text-[11px] text-slate-400">Updated ${formatTimestamp(item.updatedAt)}</span>`
+                          : ''
+                      }
+                    </div>
+                    <h3 id="item-text-${item.id}" class="text-sm sm:text-base font-semibold text-slate-900 leading-snug break-words">
+                      ${escapeHtml(item.text)}
+                    </h3>
+                  </div>
+                </div>
+
+                <!-- Status Toggle Buttons + Edit/Delete -->
+                <div class="flex flex-wrap items-center gap-2 shrink-0 no-print">
+                  <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/80" role="group" aria-label="Inspection status">
+                    <button type="button" onclick="setItemStatus('${item.id}', 'pass')"
+                      class="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
+                        item.status === 'pass'
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'text-slate-600 hover:text-emerald-700 hover:bg-white/60'
+                      }">
+                      <i data-lucide="check" class="w-3.5 h-3.5"></i> Pass
+                    </button>
+
+                    <button type="button" onclick="setItemStatus('${item.id}', 'fail')"
+                      class="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
+                        item.status === 'fail'
+                          ? 'bg-rose-600 text-white shadow-xs'
+                          : 'text-slate-600 hover:text-rose-700 hover:bg-white/60'
+                      }">
+                      <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i> Fail
+                    </button>
+
+                    <button type="button" onclick="setItemStatus('${item.id}', 'na')"
+                      class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        item.status === 'na'
+                          ? 'bg-slate-700 text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                      }">
+                      N/A
+                    </button>
+                  </div>
+
+                  <!-- Edit & Delete Item Icons -->
+                  <button type="button" title="Edit item description" onclick="promptEditItem('${item.id}')"
+                    class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                  </button>
+                  <button type="button" title="Delete item" onclick="deleteItem('${item.id}')"
+                    class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Notes / Findings Input -->
+              <div class="mt-4">
+                <label for="notes-${item.id}" class="flex items-center justify-between text-xs font-semibold mb-1.5 ${
+                  isFail ? 'text-rose-700' : 'text-slate-500'
+                }">
+                  <span class="flex items-center gap-1.5">
+                    <i data-lucide="message-square-warning" class="w-3.5 h-3.5"></i>
+                    ${isFail ? 'Finding Details & Corrective Action Required' : 'Inspection Notes / Observations'}
+                  </span>
+                </label>
+                <textarea id="notes-${item.id}" rows="${isFail || item.notes ? '2' : '1'}"
+                  placeholder="${
+                    isFail
+                      ? 'Describe the non-conformance, location, and immediate action taken...'
+                      : 'Optional notes or measurements...'
+                  }"
+                  onchange="updateItemNotes('${item.id}', this.value)"
+                  class="w-full rounded-xl border ${notesBg} px-3.5 py-2 text-sm text-slate-800 focus:bg-white focus:ring-2 focus:outline-none transition resize-y">${escapeHtml(
+            item.notes
+          )}</textarea>
+              </div>
+
+              <!-- Photo Evidence Section -->
+              <div class="mt-4 pt-3.5 border-t border-slate-100">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3 no-print">
+                  <span class="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
+                    <i data-lucide="camera" class="w-3.5 h-3.5 text-slate-400"></i>
+                    Photo Evidence (${item.photos.length})
+                  </span>
+
+                  <div class="flex flex-wrap items-center gap-2">
+                    <!-- Hidden File Input supporting Camera Capture & Multi-Select -->
+                    <input type="file" id="file-input-${item.id}" accept="image/*" capture="environment" multiple class="hidden"
+                      onchange="handleFilesForItem('${item.id}', this.files); this.value='';" />
+
+                    <button type="button" onclick="document.getElementById('file-input-${item.id}').click()"
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer">
+                      <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                      <span>Upload / Capture Photo</span>
+                    </button>
+
+                    <button type="button" onclick="addSamplePhotoToItem('${item.id}')"
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-xs font-semibold transition cursor-pointer">
+                      <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
+                      <span>+ Add Sample Photo</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Photo Thumbnails Grid or Drop Hint -->
+                ${
+                  item.photos.length > 0
+                    ? `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">${photosHtml}</div>`
+                    : `<div onclick="document.getElementById('file-input-${item.id}').click()"
+                        class="no-print border border-dashed border-slate-200 hover:border-slate-400 rounded-xl py-3 px-4 text-center text-xs text-slate-400 hover:text-slate-600 cursor-pointer transition">
+                        Drag &amp; drop photos here, or click <strong>Upload / Capture Photo</strong> to attach visual evidence
+                      </div>`
+                }
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+
+      lucide.createIcons();
+    }
+
+    // Master Render Function
+    function renderAll() {
+      document.getElementById('sheetTitleInput').value = state.title;
+      document.getElementById('inspectorInput').value = state.inspector;
+      document.getElementById('locationInput').value = state.location;
+      document.getElementById('dateInput').value = state.date;
+
+      updateSummaryUI();
+      updateFilterButtonsUI();
+      renderChecklist();
+    }
+
+    // Item Actions
+    function setItemStatus(itemId, newStatus) {
+      const item = state.items.find((i) => i.id === itemId);
+      if (!item) return;
+      // Toggle back to pending if user taps the already active status
+      item.status = item.status === newStatus ? 'pending' : newStatus;
+      item.updatedAt = new Date().toISOString();
+      saveState();
+      renderAll();
+    }
+
+    function updateItemNotes(itemId, notesValue) {
+      const item = state.items.find((i) => i.id === itemId);
+      if (!item) return;
+      item.notes = notesValue;
+      item.updatedAt = new Date().toISOString();
+      saveState();
+    }
+
+    function promptEditItem(itemId) {
+      const item = state.items.find((i) => i.id === itemId);
+      if (!item) return;
+      const headingEl = document.getElementById(`item-text-${itemId}`);
+      if (!headingEl) return;
+
+      // Replace heading inline with an input field
+      const currentText = item.text;
+      headingEl.innerHTML = `
+        <div class="flex items-center gap-2 mt-1">
+          <input type="text" id="edit-input-${itemId}" value="${escapeHtml(currentText)}"
+            class="w-full rounded-xl border border-emerald-500 bg-white px-3 py-1.5 text-sm font-medium text-slate-900 focus:outline-none" />
+          <button type="button" onclick="saveEditedItem('${itemId}')"
+            class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-500 cursor-pointer">
+            Save
+          </button>
+          <button type="button" onclick="renderChecklist()"
+            class="px-3 py-1.5 rounded-xl bg-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-300 cursor-pointer">
+            Cancel
+          </button>
+        </div>
+      `;
+      const input = document.getElementById(`edit-input-${itemId}`);
+      input.focus();
+      input.select();
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') saveEditedItem(itemId);
+        if (e.key === 'Escape') renderChecklist();
+      });
+    }
+
+    function saveEditedItem(itemId) {
+      const item = state.items.find((i) => i.id === itemId);
+      const input = document.getElementById(`edit-input-${itemId}`);
+      if (!item || !input) return;
+      const trimmed = input.value.trim();
+      if (trimmed) {
+        item.text = trimmed;
+        item.updatedAt = new Date().toISOString();
+        saveState();
+      }
+      renderAll();
+    }
+
+    function deleteItem(itemId) {
+      openConfirmModal(
+        'Delete Check Item',
+        'Are you sure you want to remove this inspection item and its attached photos?',
+        () => {
+          state.items = state.items.filter((i) => i.id !== itemId);
+          saveState();
+          renderAll();
+          showToast('Check item deleted.', 'info');
+        }
+      );
+    }
+
+    function removePhoto(itemId, photoId) {
+      const item = state.items.find((i) => i.id === itemId);
+      if (!item) return;
+      item.photos = item.photos.filter((p) => p.id !== photoId);
+      item.updatedAt = new Date().toISOString();
+      saveState();
+      renderAll();
+      showToast('Photo removed.', 'info');
+    }
+
+    function updatePhotoCaption(itemId, photoId, newCaption) {
+      const item = state.items.find((i) => i.id === itemId);
+      if (!item) return;
+      const photo = item.photos.find((p) => p.id === photoId);
+      if (!photo) return;
+      photo.caption = newCaption;
+      saveState();
+    }
+
+    // Drag-and-Drop Handlers per Item Card
+    function handleDragOver(event, el) {
+      event.preventDefault();
+      el.classList.add('ring-2', 'ring-emerald-500', 'bg-emerald-50/20');
+    }
+
+    function handleDragLeave(event, el) {
+      el.classList.remove('ring-2', 'ring-emerald-500', 'bg-emerald-50/20');
+    }
+
+    function handleDrop(event, el, itemId) {
+      event.preventDefault();
+      el.classList.remove('ring-2', 'ring-emerald-500', 'bg-emerald-50/20');
+      if (event.dataTransfer && event.dataTransfer.files) {
+        handleFilesForItem(itemId, event.dataTransfer.files);
+      }
+    }
+
+    // Lightbox Functions
+    function openLightbox(itemId, photoId) {
+      const item = state.items.find((i) => i.id === itemId);
+      if (!item) return;
+      const photo = item.photos.find((p) => p.id === photoId);
+      if (!photo) return;
+
+      activeLightbox = { itemId, photoId };
+      document.getElementById('lightboxTitle').textContent = item.text;
+      document.getElementById('lightboxMeta').textContent = `Captured: ${formatTimestamp(photo.timestamp)} • Status: ${item.status.toUpperCase()}`;
+      document.getElementById('lightboxImg').src = photo.dataUrl;
+      document.getElementById('lightboxCaptionInput').value = photo.caption || '';
+
+      document.getElementById('lightboxModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightboxModal').classList.add('hidden');
+      activeLightbox = { itemId: null, photoId: null };
+    }
+
+    // Export Functions (JSON & CSV)
+    function downloadFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportAsJson() {
+      const safeName = (state.title || 'inspection').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      downloadFile(`${safeName}-report.json`, JSON.stringify(state, null, 2), 'application/json');
+      showToast('JSON report downloaded.', 'success');
+    }
+
+    function exportAsCsv() {
+      const headers = ['Item #', 'Check Description', 'Status', 'Notes / Findings', 'Photos Count', 'Photo Captions', 'Last Updated'];
+      const rows = state.items.map((item, idx) => {
+        const captions = item.photos.map((p, i) => `Photo ${i + 1}: ${p.caption || 'No caption'}`).join(' | ');
+        return [
+          idx + 1,
+          `"${(item.text || '').replace(/"/g, '""')}"`,
+          item.status.toUpperCase(),
+          `"${(item.notes || '').replace(/"/g, '""')}"`,
+          item.photos.length,
+          `"${captions.replace(/"/g, '""')}"`,
+          item.updatedAt || ''
+        ].join(',');
+      });
+
+      const metaHeader = [
+        `"Checklist Title","${(state.title || '').replace(/"/g, '""')}"`,
+        `"Inspector","${(state.inspector || '').replace(/"/g, '""')}"`,
+        `"Location","${(state.location || '').replace(/"/g, '""')}"`,
+        `"Date/Time","${state.date || ''}"`,
+        ''
+      ].join('\n');
+
+      const csvContent = metaHeader + headers.join(',') + '\n' + rows.join('\n');
+      const safeName = (state.title || 'inspection').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      downloadFile(`${safeName}-summary.csv`, csvContent, 'text/csv;charset=utf-8;');
+      showToast('CSV summary downloaded.', 'success');
+    }
+
+    // Event Listeners Initialization
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderAll();
+
+      // Metadata input listeners
+      document.getElementById('sheetTitleInput').addEventListener('input', (e) => {
+        state.title = e.target.value;
+        saveState();
+        updateSummaryUI();
+      });
+
+      document.getElementById('inspectorInput').addEventListener('input', (e) => {
+        state.inspector = e.target.value;
+        saveState();
+        updateSummaryUI();
+      });
+
+      document.getElementById('locationInput').addEventListener('input', (e) => {
+        state.location = e.target.value;
+        saveState();
+      });
+
+      document.getElementById('dateInput').addEventListener('input', (e) => {
+        state.date = e.target.value;
+        saveState();
+      });
+
+      // Filter tab buttons
+      document.querySelectorAll('.filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.filter = btn.dataset.filter;
+          saveState();
+          renderAll();
+        });
+      });
+
+      document.getElementById('clearFilterBtn').addEventListener('click', () => {
+        state.filter = 'all';
+        saveState();
+        renderAll();
+      });
+
+      // Add New Item Form
+      document.getElementById('addItemForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('newItemInput');
+        const text = input.value.trim();
+        if (!text) return;
+
+        state.items.push({
+          id: uid('item'),
+          text,
+          status: 'pending',
+          notes: '',
+          updatedAt: new Date().toISOString(),
+          photos: []
+        });
+
+        input.value = '';
+        if (state.filter !== 'all' && state.filter !== 'pending') {
+          state.filter = 'all';
+        }
+        saveState();
+        renderAll();
+        showToast('New check item added.', 'success');
+      });
+
+      // Template Selector
+      document.getElementById('templateSelect').addEventListener('change', (e) => {
+        const selected = e.target.value;
+        if (!selected) return;
+        e.target.value = '';
+
+        openConfirmModal(
+          'Load Preset Template',
+          'Loading a template will replace your current check sheet items and photos. Continue?',
+          () => {
+            const currentInspector = state.inspector;
+            const currentLocation = state.location;
+            state = createDefaultState(selected);
+            state.inspector = currentInspector;
+            state.location = currentLocation;
+            saveState();
+            renderAll();
+            showToast('Template loaded.', 'success');
+          }
+        );
+      });
+
+      // Reset / New Sheet Button
+      document.getElementById('resetSheetBtn').addEventListener('click', () => {
+        openConfirmModal(
+          'Reset Check Sheet',
+          'This will clear all recorded statuses, notes, and uploaded photos and start fresh. Continue?',
+          () => {
+            state = createDefaultState('safety');
+            saveState();
+            renderAll();
+            showToast('Check sheet reset to defaults.', 'info');
+          }
+        );
+      });
+
+      // Print / PDF Report Button
+      document.getElementById('printReportBtn').addEventListener('click', () => {
+        // Temporarily show all items during print so findings aren't hidden by active filter
+        const previousFilter = state.filter;
+        if (previousFilter !== 'all') {
+          state.filter = 'all';
+          renderAll();
+        }
+        updateSummaryUI();
+        setTimeout(() => {
+          window.print();
+          if (previousFilter !== 'all') {
+            state.filter = previousFilter;
+            renderAll();
+          }
+        }, 120);
+      });
+
+      // Export Menu Dropdown Toggle
+      const exportMenuBtn = document.getElementById('exportMenuBtn');
+      const exportDropdown = document.getElementById('exportDropdown');
+      exportMenuBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        exportDropdown.classList.toggle('hidden');
+      });
+
+      document.addEventListener('click', () => {
+        exportDropdown.classList.add('hidden');
+      });
+
+      document.getElementById('exportJsonBtn').addEventListener('click', exportAsJson);
+      document.getElementById('exportCsvBtn').addEventListener('click', exportAsCsv);
+
+      // Lightbox Modal Controls
+      document.getElementById('closeLightboxBtn').addEventListener('click', closeLightbox);
+      document.getElementById('lightboxModal').addEventListener('click', (e) => {
+        if (e.target.id === 'lightboxModal') closeLightbox();
+      });
+
+      document.getElementById('saveLightboxCaptionBtn').addEventListener('click', () => {
+        if (activeLightbox.itemId && activeLightbox.photoId) {
+          const val = document.getElementById('lightboxCaptionInput').value;
+          updatePhotoCaption(activeLightbox.itemId, activeLightbox.photoId, val);
+          renderAll();
+          showToast('Photo caption updated.', 'success');
+          closeLightbox();
+        }
+      });
+
+      // Confirmation Modal Controls
+      document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirmModal);
+      document.getElementById('confirmOkBtn').addEventListener('click', () => {
+        if (typeof pendingConfirmCallback === 'function') {
+          pendingConfirmCallback();
+        }
+        closeConfirmModal();
+      });
+
+      // Escape key closes modals
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeLightbox();
+          closeConfirmModal();
+        }
+      });
+    });
+  </script>
+</body>
+</html>
